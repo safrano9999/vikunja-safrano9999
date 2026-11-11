@@ -1,0 +1,96 @@
+# Source of truth: SCRIPTS/githubactions/vikunja-safrano9999
+name: Vikunja private image
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: New YYYY.M.N release version
+        required: true
+        type: string
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: vikunja-private-release
+  cancel-in-progress: false
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      IMAGE_NAME: ghcr.io/safrano9999/vikunja-safrano9999
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
+      CI_USER_PASSWORD: ci-isolated-only-password-4892
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate new release version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_TAG" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]]
+          tags=""
+          if tags="$(gh api --paginate users/safrano9999/packages/container/vikunja-safrano9999/versions?per_page=100 --jq '.[].metadata.container.tags[]' 2>/tmp/package-error)"; then
+            :
+          else
+            grep -q '(HTTP 404)' /tmp/package-error || { cat /tmp/package-error; exit 1; }
+          fi
+          if grep -Fxq "$IMAGE_TAG" <<< "$tags"; then echo 'Release version already exists' >&2; exit 1; fi
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Regression tests on integration source
+        env:
+          VIKUNJA_SERVICE_PUBLICURL: http://127.0.0.1:3456
+        run: |
+          set -o pipefail
+          go install github.com/magefile/mage@v1.17.2
+          mage test:filter 'TestMCP|TestWebUI|TestWebLinks|TestShareAnnotations|TestExposure|TestPowermove|TestLinkSharing|TestHumaLinkSharing' 2>&1 | tee /tmp/vikunja-tests.log
+      - uses: docker/setup-buildx-action@v3
+      - name: Build candidate with upstream Dockerfile
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          pull: true
+          load: true
+          push: false
+          tags: vikunja-candidate:${{ github.sha }}
+          build-args: |
+            RELEASE_VERSION=v2.8.0-safrano.${{ env.IMAGE_TAG }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/safrano9999/vikunja-safrano9999
+            org.opencontainers.image.version=${{ env.IMAGE_TAG }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Upgrade and restart tests against disposable PostgreSQL
+        run: bash .github/scripts/container-smoke.sh
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker tag "vikunja-candidate:$GITHUB_SHA" "$IMAGE_NAME:$IMAGE_TAG"
+          docker push "$IMAGE_NAME:$IMAGE_TAG"
+          test "$(gh api users/safrano9999/packages/container/vikunja-safrano9999 --jq .visibility)" = private
+          docker tag "vikunja-candidate:$GITHUB_SHA" "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:latest"
+          docker inspect "vikunja-candidate:$GITHUB_SHA" --format '{{json .RepoDigests}}' > /tmp/image-digests.json
+          printf 'Image `%s:%s`\n\nCommit `%s`\n' "$IMAGE_NAME" "$IMAGE_TAG" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/image-digests.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: build-verification
+          path: |
+            /tmp/vikunja-tests.log
+            /tmp/image-digests.json
+          retention-days: 14
