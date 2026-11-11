@@ -43,6 +43,9 @@ type Key string
 
 // These constants hold all config value keys
 const (
+	PowermoveEphemeral     Key = `powermove.ephemeral`
+	PowermovePath          Key = `powermove.path`
+	PowermoveTemporaryPath Key = `powermove.temporarypath`
 	// #nosec
 	ServiceSecret                         Key = `service.secret`
 	ServiceJWTSecret                      Key = `service.JWTSecret` // #nosec G101 -- Deprecated config key alias, not a credential
@@ -381,6 +384,9 @@ func ResetForTests() {
 }
 
 func initDefaultConfig() {
+	PowermoveEphemeral.setDefault("0")
+	PowermovePath.setDefault("files/powermove")
+	PowermoveTemporaryPath.setDefault("/run/vikunja/powermove")
 	// Service
 	ServiceJWTTTL.setDefault(259200)      // 72 hours
 	ServiceJWTTTLLong.setDefault(2592000) // 30 days

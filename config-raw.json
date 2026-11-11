@@ -1,6 +1,26 @@
 {
     "children": [
         {
+            "key": "powermove",
+            "children": [
+                {
+                    "key": "ephemeral",
+                    "default_value": "0",
+                    "comment": "Private-fork workflow checkpoint storage. Exactly 0 (persistent, default) or 1 (ephemeral). Task writes remain persistent."
+                },
+                {
+                    "key": "path",
+                    "default_value": "files/powermove",
+                    "comment": "Persistent checkpoint directory, resolved against service.rootpath. Requires a persistent volume and mode 0700."
+                },
+                {
+                    "key": "temporarypath",
+                    "default_value": "/run/vikunja/powermove",
+                    "comment": "Ephemeral checkpoint directory. Bind a dedicated service-owned host /tmp directory here. Old runs cannot resume after application restart."
+                }
+            ]
+        },
+        {
             "key": "service",
             "children": [
                 {
