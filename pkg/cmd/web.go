@@ -27,6 +27,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"code.vikunja.io/api/pkg/config"
@@ -187,13 +188,16 @@ var webCmd = &cobra.Command{
 		// Wait for interrupt signal to gracefully shut down the server with
 		// a timeout of 10 seconds.
 		quit := make(chan os.Signal, 1)
-		signal.Notify(quit, os.Interrupt)
+		signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 		<-quit
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		log.Infof("Shutting down...")
 		if err := server.Shutdown(ctx); err != nil {
 			log.Fatalf("Server shutdown failed: %v", err)
+		}
+		if err := routes.ShutdownMCP(); err != nil {
+			log.Errorf("Powermove shutdown cleanup failed")
 		}
 		cron.Stop()
 		license.Shutdown() // See the package comment in pkg/license/license.go before removing.

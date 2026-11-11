@@ -29,6 +29,7 @@ import (
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/models"
 	"code.vikunja.io/api/pkg/modules/humabridge"
+	"code.vikunja.io/api/pkg/modules/powermove"
 	apiv2 "code.vikunja.io/api/pkg/routes/api/v2"
 	"code.vikunja.io/api/pkg/version"
 
@@ -48,6 +49,7 @@ const (
 )
 
 type Module struct {
+	powermove *powermove.Store
 	api       huma.API
 	index     map[string]*tool
 	order     []*tool
@@ -72,6 +74,10 @@ func New(api huma.API, allowOrigin func(origin string) bool) (*Module, error) {
 		authorize:   (*models.APIToken).CanUseRoute,
 		origin:      http.NewCrossOriginProtection(),
 		allowOrigin: allowOrigin,
+	}
+	m.powermove, err = newPowermoveStore()
+	if err != nil {
+		return nil, err
 	}
 	m.streamable = m.newStreamableHandler()
 	return m, nil
@@ -116,6 +122,7 @@ func (m *Module) addToolsAuthorizedBy(srv *mcp.Server, token *models.APIToken) {
 			InputSchema: t.spec.schema,
 		}, m.rawToolHandler(t.name))
 	}
+	m.installPowermoveTool(srv, token)
 	m.installCatalogTools(srv, catalog)
 	if takesFilter {
 		installDocs(srv)
@@ -223,4 +230,8 @@ func countBatchMessages(body []byte) (count int, isBatch bool) {
 		}
 	}
 	return count, true
+}
+
+func (m *Module) Close() error {
+	return m.powermove.Close()
 }

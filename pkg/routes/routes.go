@@ -504,6 +504,7 @@ func registerAPIRoutesV2(e *echo.Echo, a *echo.Group, noAuthRateLimit, refreshRa
 	if err != nil {
 		panic(err)
 	}
+	closeMCP = m.Close
 	m.Register(a)
 	apiv2.RegisterMCPInfo(api, m.ConnectionInfo)
 }
@@ -1134,4 +1135,11 @@ func httpLogLevel(status int) slog.Level {
 	default:
 		return slog.LevelInfo
 	}
+}
+
+var closeMCP = func() error { return nil }
+
+// ShutdownMCP releases the current server's workflow checkpoint store after requests finish.
+func ShutdownMCP() error {
+	return closeMCP()
 }

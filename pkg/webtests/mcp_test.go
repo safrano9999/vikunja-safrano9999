@@ -219,6 +219,7 @@ func TestMCP_ToolsListMatchesScopes(t *testing.T) {
 		"projects_delete",
 		"tasks_list",
 		"tasks_read",
+		"powermove",
 		"tasks_create",
 		"tasks_update",
 		"tasks_delete",
@@ -242,7 +243,7 @@ func TestMCP_ToolsListMatchesScopes(t *testing.T) {
 	} {
 		assert.True(t, full[name], "missing %s", name)
 	}
-	assert.Len(t, full, 27)
+	assert.Len(t, full, 28)
 	assert.False(t, full["task_labels_create"])
 }
 func pingBatch(n int) string {
