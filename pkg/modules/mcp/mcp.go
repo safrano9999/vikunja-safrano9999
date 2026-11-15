@@ -49,11 +49,12 @@ const (
 )
 
 type Module struct {
-	powermove *powermove.Store
-	api       huma.API
-	index     map[string]*tool
-	order     []*tool
-	authorize func(token *models.APIToken, path, method string) bool
+	powermoveOperations map[string]*huma.Operation
+	powermove           *powermove.Store
+	api                 huma.API
+	index               map[string]*tool
+	order               []*tool
+	authorize           func(token *models.APIToken, path, method string) bool
 
 	streamable  http.Handler
 	origin      *http.CrossOriginProtection
@@ -79,6 +80,7 @@ func New(api huma.API, allowOrigin func(origin string) bool) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	m.installPowermoveExtensions()
 	m.streamable = m.newStreamableHandler()
 	return m, nil
 }
@@ -112,8 +114,10 @@ func (m *Module) addToolsAuthorizedBy(srv *mcp.Server, token *models.APIToken) {
 			continue
 		}
 		takesFilter = takesFilter || t.spec.takesFilter()
-		if !t.typed {
+		if !t.typed || t.powermoveActions != nil {
 			catalog = append(catalog, t)
+		}
+		if !t.typed {
 			continue
 		}
 		srv.AddTool(&mcp.Tool{

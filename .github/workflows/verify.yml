@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       patch_release:
-        description: Private draft release containing source.patch
+        description: Private prerelease containing source.patch
         required: false
         type: string
       test_filter:
@@ -43,6 +43,8 @@ jobs:
         id: lint
         run: |
           set -o pipefail
+          git diff --name-only --diff-filter=ACM HEAD -- '*.go' | xargs -r gofmt -w
+          mage generate:configyaml true
           mage lint:fix 2>&1 | tee /tmp/lint.log
       - name: Focused regression tests
         if: success() || steps.lint.outcome == 'failure'

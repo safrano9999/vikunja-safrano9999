@@ -17,6 +17,8 @@
 package mcp
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -29,13 +31,14 @@ import (
 )
 
 type tool struct {
-	name        string
-	op          *huma.Operation
-	echoPath    string
-	typed       bool
-	spec        *toolSpec
-	contentType string
-	description string
+	powermoveActions []powermoveAction
+	name             string
+	op               *huma.Operation
+	echoPath         string
+	typed            bool
+	spec             *toolSpec
+	contentType      string
+	description      string
 }
 
 type candidate struct {
@@ -139,7 +142,21 @@ func describe(oapi *huma.OpenAPI, op *huma.Operation, spec *toolSpec) string {
 }
 
 func (m *Module) authorized(t *tool, token *models.APIToken) bool {
+	if t.powermoveActions != nil {
+		for _, action := range t.powermoveActions {
+			if m.powermoveActionAllowed(action, token) {
+				return true
+			}
+		}
+		return false
+	}
 	return m.authorize(token, t.echoPath, t.op.Method)
+}
+
+type powermoveAction struct {
+	name       string
+	operations []string
+	handler    func(context.Context, map[string]json.RawMessage) (any, error)
 }
 
 func shareAnnotations(operation string) *mcp.ToolAnnotations {
