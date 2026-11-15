@@ -244,6 +244,7 @@ func TestMCP_ToolsListMatchesScopes(t *testing.T) {
 		assert.True(t, full[name], "missing %s", name)
 	}
 	assert.Len(t, full, 28)
+	assert.NotContains(t, full, "powermove_lists", "existing tokens do not gain Powermove permissions implicitly")
 	assert.False(t, full["task_labels_create"])
 }
 func pingBatch(n int) string {
