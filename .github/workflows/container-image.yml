@@ -1,0 +1,206 @@
+# Source of truth: SCRIPTS/githubactions/vikunja-safrano9999
+name: Vikunja private releases
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Publish binaries first; package an existing release separately
+        required: true
+        default: image
+        type: choice
+        options: [binaries, image]
+      binary_version:
+        description: Binary release version (YYYY.M.N), e.g. 2026.11.4
+        required: true
+        type: string
+      image_tag:
+        description: New image version; defaults to binary_version (image operation only)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: vikunja-private-release
+  cancel-in-progress: false
+env:
+  BINARY_VERSION: ${{ inputs.binary_version }}
+  RELEASE_TAG: v2.8.0-safrano.${{ inputs.binary_version }}
+jobs:
+  binaries:
+    if: inputs.operation == 'binaries'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify release asset validation
+        run: python3 -m unittest discover -s .github/scripts -p '*_test.py'
+      - name: Validate new private binary release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_VERSION" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" >/dev/null 2>/tmp/release-error; then
+            echo 'Binary release already exists; use operation=image to reuse it.' >&2
+            exit 1
+          fi
+          grep -q '(HTTP 404)' /tmp/release-error
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>/tmp/tag-error; then
+            echo 'Release tag already exists; refusing to replace it.' >&2
+            exit 1
+          fi
+          grep -q '(HTTP 404)' /tmp/tag-error
+      - name: Install and verify ARM64 emulator before compilation
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user
+          qemu-aarch64 --version
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Regression tests on binary source
+        env:
+          VIKUNJA_SERVICE_PUBLICURL: http://127.0.0.1:3456
+        run: |
+          set -o pipefail
+          go install github.com/magefile/mage@v1.17.2
+          mage test:filter 'TestMCP|TestWebUI|TestWebLinks|TestShareAnnotations|TestExposure|TestPowermove|TestHumaPowermoves|TestWatchvikunja|TestLinkSharing|TestHumaLinkSharing' 2>&1 | tee /tmp/vikunja-tests.log
+      - name: Prepare binary export from upstream Dockerfile
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/share/swift /usr/local/.ghcup
+          python3 .github/scripts/binary-release.py dockerfile
+      - uses: docker/setup-buildx-action@v3
+      - name: Compile amd64 and arm64 binaries with embedded frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: /tmp/Dockerfile.binaries
+          target: release-binaries
+          platforms: linux/amd64,linux/arm64
+          pull: true
+          outputs: type=local,dest=/tmp/binary-output
+          build-args: |
+            RELEASE_VERSION=${{ env.RELEASE_TAG }}
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: 'false'
+      - name: Execute both binaries and create checksummed assets
+        run: python3 .github/scripts/binary-release.py package
+      - name: Publish complete private GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf 'Vikunja binaries for linux/amd64 and linux/arm64, including the embedded frontend.\n\nSource commit: `%s`\n\nBoth binaries passed architecture and version execution checks; arm64 was executed with QEMU. See manifest.json and SHA256SUMS for provenance and integrity.\n' "$GITHUB_SHA" > /tmp/binary-release-notes.md
+          gh release create "$RELEASE_TAG" /tmp/binary-release/* \
+            --target "$GITHUB_SHA" --draft --title "$RELEASE_TAG" --notes-file /tmp/binary-release-notes.md
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          printf 'Published binary release `%s` from `%s`. Image packaging is a separate operation.\n' "$RELEASE_TAG" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: binary-verification
+          path: |
+            /tmp/vikunja-tests.log
+            /tmp/binary-release/manifest.json
+            /tmp/binary-release/SHA256SUMS
+          retention-days: 14
+  image:
+    if: inputs.operation == 'image'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_NAME: ghcr.io/safrano9999/vikunja-safrano9999
+      IMAGE_TAG: ${{ inputs.image_tag || inputs.binary_version }}
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
+      CI_USER_PASSWORD: ci-isolated-only-password-4892
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify release asset validation
+        run: python3 -m unittest discover -s .github/scripts -p '*_test.py'
+      - name: Validate private release and unused image version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_VERSION" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]]
+          [[ "$IMAGE_TAG" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = false
+          if tags="$(gh api --paginate users/safrano9999/packages/container/vikunja-safrano9999/versions?per_page=100 --jq '.[].metadata.container.tags[]' 2>/tmp/package-error)"; then
+            :
+          else
+            grep -q '(HTTP 404)' /tmp/package-error || { cat /tmp/package-error; exit 1; }
+            tags=''
+          fi
+          if grep -Fxq "$IMAGE_TAG" <<< "$tags"; then echo 'Image version already exists' >&2; exit 1; fi
+      - name: Download and verify existing amd64 binary
+        id: binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export BINARY_SOURCE_SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
+          gh release download "$RELEASE_TAG" --dir /tmp/binary-release \
+            --pattern "vikunja-$RELEASE_TAG-linux-amd64.tar.gz" --pattern manifest.json --pattern SHA256SUMS
+          python3 .github/scripts/binary-release.py verify
+      - uses: docker/setup-buildx-action@v3
+      - name: Package verified release binary without compilation
+        uses: docker/build-push-action@v6
+        with:
+          context: /tmp/image-context
+          file: .github/scripts/Dockerfile.prebuilt
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: vikunja-candidate:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/safrano9999/vikunja-safrano9999
+            org.opencontainers.image.version=${{ env.IMAGE_TAG }}
+            org.opencontainers.image.revision=${{ steps.binary.outputs.source_sha }}
+            io.safrano9999.binary.version=${{ steps.binary.outputs.version }}
+            io.safrano9999.packaging.revision=${{ github.sha }}
+      - name: Upgrade and restart tests against disposable PostgreSQL
+        run: bash .github/scripts/container-smoke.sh
+      - name: Verify packaged API version
+        env:
+          EXPECTED_VERSION: ${{ steps.binary.outputs.version }}
+        run: python3 -c 'import json, os; assert json.load(open("/tmp/vikunja-info.json"))["version"] == os.environ["EXPECTED_VERSION"]'
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BINARY_SOURCE_SHA: ${{ steps.binary.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          docker tag "vikunja-candidate:$GITHUB_SHA" "$IMAGE_NAME:$IMAGE_TAG"
+          docker push "$IMAGE_NAME:$IMAGE_TAG"
+          test "$(gh api users/safrano9999/packages/container/vikunja-safrano9999 --jq .visibility)" = private
+          docker tag "vikunja-candidate:$GITHUB_SHA" "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:latest"
+          docker inspect "vikunja-candidate:$GITHUB_SHA" --format '{{json .RepoDigests}}' > /tmp/image-digests.json
+          printf 'Image `%s:%s`\n\nBinary release `%s` from `%s`\n\nPackaging commit `%s`\n' "$IMAGE_NAME" "$IMAGE_TAG" "$RELEASE_TAG" "$BINARY_SOURCE_SHA" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/image-digests.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: image-verification
+          path: |
+            /tmp/image-digests.json
+            /tmp/binary-release/manifest.json
+            /tmp/binary-release/SHA256SUMS
+            /tmp/vikunja-info.json
+          retention-days: 14
