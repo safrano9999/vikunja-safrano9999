@@ -1334,6 +1334,18 @@ export type PaginatedImage = {
     total_pages?: number;
 };
 
+export type PaginatedInt64 = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items?: Array<number> | null;
+    page?: number;
+    per_page?: number;
+    total?: number;
+    total_pages?: number;
+};
+
 export type PaginatedInviteLinkTeam = {
     /**
      * A URL to the JSON Schema for this object.
@@ -1376,6 +1388,18 @@ export type PaginatedLinkedIdentity = {
      */
     readonly $schema?: string;
     items?: Array<LinkedIdentity> | null;
+    page?: number;
+    per_page?: number;
+    total?: number;
+    total_pages?: number;
+};
+
+export type PaginatedPowermove = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    items?: Array<Powermove> | null;
     page?: number;
     per_page?: number;
     total?: number;
@@ -1589,6 +1613,209 @@ export type PasswordTokenRequest = {
      */
     readonly $schema?: string;
     email?: string;
+};
+
+export type Powermove = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Creation time, assigned by the server.
+     */
+    readonly created?: string;
+    /**
+     * Stable task ID at the cursor, or zero before a position is set.
+     */
+    readonly current_task_id?: number;
+    /**
+     * Stable Powermove identifier.
+     */
+    readonly id?: number;
+    /**
+     * The default has immutable selection and ordering.
+     */
+    readonly is_default?: boolean;
+    /**
+     * A name for this selection of tasks.
+     */
+    name?: string;
+    /**
+     * Owner, assigned from the authenticated user.
+     */
+    readonly owner_id?: number;
+    /**
+     * Live task selection; manual overrides are applied afterwards.
+     */
+    selection?: PowermoveSelection;
+    /**
+     * Whether refresh preserves the stored shuffled order and appends new matches.
+     */
+    readonly shuffled?: boolean;
+    /**
+     * Time of the latest persisted change.
+     */
+    readonly updated?: string;
+    /**
+     * Required current version for every update, delete and control operation; stale versions return 409.
+     */
+    version?: number;
+};
+
+export type PowermoveControl = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Only Powermove state is changed; underlying tasks are never updated.
+     */
+    action?: 'refresh' | 'include' | 'exclude' | 'reset_override' | 'sort' | 'shuffle' | 'set' | 'advance';
+    /**
+     * Primary grouping for sort; labels uses the smallest label ID.
+     */
+    group_by?: '' | 'project_id' | 'priority' | 'labels';
+    /**
+     * asc or desc per sort field.
+     */
+    order_by?: Array<string> | null;
+    /**
+     * Task sort fields for sort; clears shuffled mode.
+     */
+    sort_by?: Array<string> | null;
+    /**
+     * Task to set as the current position; set does not enumerate the list.
+     */
+    task_id?: number;
+    /**
+     * Task references for include, exclude or reset_override.
+     */
+    task_ids?: Array<number> | null;
+    /**
+     * Version returned by the last read or control response.
+     */
+    version?: number;
+};
+
+export type PowermoveCursor = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Runde abgeschlossen at the end; otherwise a position or empty-list notice.
+     */
+    message?: string;
+    /**
+     * The old current task is no longer a member; explicitly set a new position.
+     */
+    needs_position?: boolean;
+    /**
+     * Definition and current optimistic version.
+     */
+    powermove?: Powermove;
+    /**
+     * GO reached the end and returned to the beginning of the live order.
+     */
+    round_completed?: boolean;
+    /**
+     * Only the single task currently selected, or null if unset/unavailable.
+     */
+    task?: Task;
+};
+
+export type PowermoveReadBody = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    /**
+     * Creation time, assigned by the server.
+     */
+    readonly created?: string;
+    /**
+     * Stable task ID at the cursor, or zero before a position is set.
+     */
+    readonly current_task_id?: number;
+    /**
+     * Stable Powermove identifier.
+     */
+    readonly id?: number;
+    /**
+     * The default has immutable selection and ordering.
+     */
+    readonly is_default?: boolean;
+    /**
+     * The owner has admin permission over this definition, independently of task write permissions.
+     */
+    readonly max_permission?: number;
+    /**
+     * A name for this selection of tasks.
+     */
+    name?: string;
+    /**
+     * Owner, assigned from the authenticated user.
+     */
+    readonly owner_id?: number;
+    /**
+     * Live task selection; manual overrides are applied afterwards.
+     */
+    selection?: PowermoveSelection;
+    /**
+     * Whether refresh preserves the stored shuffled order and appends new matches.
+     */
+    readonly shuffled?: boolean;
+    /**
+     * Time of the latest persisted change.
+     */
+    readonly updated?: string;
+    /**
+     * Required current version for every update, delete and control operation; stale versions return 409.
+     */
+    version?: number;
+};
+
+export type PowermoveSelection = {
+    /**
+     * Vikunja filter expression, combined with the project's or view's filter.
+     */
+    filter?: string;
+    /**
+     * Optional primary grouping; labels groups by the smallest label ID, with unlabeled tasks first.
+     */
+    group_by?: '' | 'project_id' | 'priority' | 'labels';
+    /**
+     * Include tasks from archived projects in a custom Powermove; trash is always excluded.
+     */
+    include_archived?: boolean;
+    /**
+     * Include completed tasks in a custom Powermove.
+     */
+    include_done?: boolean;
+    /**
+     * asc or desc for each sort field.
+     */
+    order_by?: Array<string> | null;
+    /**
+     * Project or saved-filter pseudo-project; zero selects across accessible projects.
+     */
+    project_id?: number;
+    /**
+     * Task search using Vikunja's existing search implementation.
+     */
+    search?: string;
+    /**
+     * Existing Vikunja task sort fields, in precedence order.
+     */
+    sort_by?: Array<string> | null;
+    /**
+     * Timezone for relative date filters; defaults to the owner's timezone.
+     */
+    timezone?: string;
+    /**
+     * Optional live view belonging to project_id, including its filter and position order.
+     */
+    view_id?: number;
 };
 
 export type PreviewResult = {
@@ -4618,6 +4845,14 @@ export type PaginatedImageWritable = {
     total_pages?: number;
 };
 
+export type PaginatedInt64Writable = {
+    items?: Array<number> | null;
+    page?: number;
+    per_page?: number;
+    total?: number;
+    total_pages?: number;
+};
+
 export type PaginatedInviteLinkTeamWritable = {
     items?: Array<InviteLinkTeam> | null;
     page?: number;
@@ -4644,6 +4879,14 @@ export type PaginatedLinkSharingWritable = {
 
 export type PaginatedLinkedIdentityWritable = {
     items?: Array<unknown> | null;
+    page?: number;
+    per_page?: number;
+    total?: number;
+    total_pages?: number;
+};
+
+export type PaginatedPowermoveWritable = {
+    items?: Array<PowermoveWritable> | null;
     page?: number;
     per_page?: number;
     total?: number;
@@ -4785,6 +5028,90 @@ export type PasswordResetWritable = {
 
 export type PasswordTokenRequestWritable = {
     email?: string;
+};
+
+export type PowermoveWritable = {
+    /**
+     * A name for this selection of tasks.
+     */
+    name?: string;
+    /**
+     * Live task selection; manual overrides are applied afterwards.
+     */
+    selection?: PowermoveSelection;
+    /**
+     * Required current version for every update, delete and control operation; stale versions return 409.
+     */
+    version?: number;
+};
+
+export type PowermoveControlWritable = {
+    /**
+     * Only Powermove state is changed; underlying tasks are never updated.
+     */
+    action?: 'refresh' | 'include' | 'exclude' | 'reset_override' | 'sort' | 'shuffle' | 'set' | 'advance';
+    /**
+     * Primary grouping for sort; labels uses the smallest label ID.
+     */
+    group_by?: '' | 'project_id' | 'priority' | 'labels';
+    /**
+     * asc or desc per sort field.
+     */
+    order_by?: Array<string> | null;
+    /**
+     * Task sort fields for sort; clears shuffled mode.
+     */
+    sort_by?: Array<string> | null;
+    /**
+     * Task to set as the current position; set does not enumerate the list.
+     */
+    task_id?: number;
+    /**
+     * Task references for include, exclude or reset_override.
+     */
+    task_ids?: Array<number> | null;
+    /**
+     * Version returned by the last read or control response.
+     */
+    version?: number;
+};
+
+export type PowermoveCursorWritable = {
+    /**
+     * Runde abgeschlossen at the end; otherwise a position or empty-list notice.
+     */
+    message?: string;
+    /**
+     * The old current task is no longer a member; explicitly set a new position.
+     */
+    needs_position?: boolean;
+    /**
+     * Definition and current optimistic version.
+     */
+    powermove?: PowermoveWritable;
+    /**
+     * GO reached the end and returned to the beginning of the live order.
+     */
+    round_completed?: boolean;
+    /**
+     * Only the single task currently selected, or null if unset/unavailable.
+     */
+    task?: TaskWritable;
+};
+
+export type PowermoveReadBodyWritable = {
+    /**
+     * A name for this selection of tasks.
+     */
+    name?: string;
+    /**
+     * Live task selection; manual overrides are applied afterwards.
+     */
+    selection?: PowermoveSelection;
+    /**
+     * Required current version for every update, delete and control operation; stale versions return 409.
+     */
+    version?: number;
 };
 
 export type PreviewResultWritable = {
@@ -7705,6 +8032,319 @@ export type OauthTokenResponses = {
 };
 
 export type OauthTokenResponse = OauthTokenResponses[keyof OauthTokenResponses];
+
+export type PowermovesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 1-based page number.
+         */
+        page?: number;
+        /**
+         * Items per page. Defaults to the instance's configured maximum (service.maxitemsperpage, reported as max_items_per_page by /info) and is silently capped at it; asking for more is not an error.
+         */
+        per_page?: number;
+        /**
+         * Search query; filters the list to items matching this string.
+         */
+        q?: string;
+    };
+    url: '/powermoves';
+};
+
+export type PowermovesListErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesListError = PowermovesListErrors[keyof PowermovesListErrors];
+
+export type PowermovesListResponses = {
+    /**
+     * OK
+     */
+    200: PaginatedPowermove;
+};
+
+export type PowermovesListResponse = PowermovesListResponses[keyof PowermovesListResponses];
+
+export type PowermovesCreateData = {
+    body: PowermoveWritable;
+    path?: never;
+    query?: never;
+    url: '/powermoves';
+};
+
+export type PowermovesCreateErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesCreateError = PowermovesCreateErrors[keyof PowermovesCreateErrors];
+
+export type PowermovesCreateResponses = {
+    /**
+     * Created
+     */
+    201: Powermove;
+};
+
+export type PowermovesCreateResponse = PowermovesCreateResponses[keyof PowermovesCreateResponses];
+
+export type PowermovesDefaultData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/powermoves/default';
+};
+
+export type PowermovesDefaultErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesDefaultError = PowermovesDefaultErrors[keyof PowermovesDefaultErrors];
+
+export type PowermovesDefaultResponses = {
+    /**
+     * OK
+     */
+    200: Powermove;
+};
+
+export type PowermovesDefaultResponse = PowermovesDefaultResponses[keyof PowermovesDefaultResponses];
+
+export type PowermovesDeleteData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query: {
+        /**
+         * Current version; stale deletes return 409.
+         */
+        version: number;
+    };
+    url: '/powermoves/{id}';
+};
+
+export type PowermovesDeleteErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesDeleteError = PowermovesDeleteErrors[keyof PowermovesDeleteErrors];
+
+export type PowermovesDeleteResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type PowermovesDeleteResponse = PowermovesDeleteResponses[keyof PowermovesDeleteResponses];
+
+export type PowermovesReadData = {
+    body?: never;
+    headers?: {
+        /**
+         * Succeeds if the server's resource matches one of the passed values.
+         */
+        'If-Match'?: Array<string> | null;
+        /**
+         * Succeeds if the server's resource matches none of the passed values. On writes, the special value * may be used to match any existing value.
+         */
+        'If-None-Match'?: Array<string> | null;
+        /**
+         * Succeeds if the server's resource date is more recent than the passed date.
+         */
+        'If-Modified-Since'?: string;
+        /**
+         * Succeeds if the server's resource date is older or the same as the passed date.
+         */
+        'If-Unmodified-Since'?: string;
+    };
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/powermoves/{id}';
+};
+
+export type PowermovesReadErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesReadError = PowermovesReadErrors[keyof PowermovesReadErrors];
+
+export type PowermovesReadResponses = {
+    /**
+     * OK
+     */
+    200: PowermoveReadBody;
+};
+
+export type PowermovesReadResponse = PowermovesReadResponses[keyof PowermovesReadResponses];
+
+export type PatchPowermovesReadData = {
+    body: Array<JsonPatchOp> | null;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/powermoves/{id}';
+};
+
+export type PatchPowermovesReadErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PatchPowermovesReadError = PatchPowermovesReadErrors[keyof PatchPowermovesReadErrors];
+
+export type PatchPowermovesReadResponses = {
+    /**
+     * OK
+     */
+    200: Powermove;
+};
+
+export type PatchPowermovesReadResponse = PatchPowermovesReadResponses[keyof PatchPowermovesReadResponses];
+
+export type PowermovesUpdateData = {
+    body: PowermoveReadBodyWritable;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/powermoves/{id}';
+};
+
+export type PowermovesUpdateErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesUpdateError = PowermovesUpdateErrors[keyof PowermovesUpdateErrors];
+
+export type PowermovesUpdateResponses = {
+    /**
+     * OK
+     */
+    200: Powermove;
+};
+
+export type PowermovesUpdateResponse = PowermovesUpdateResponses[keyof PowermovesUpdateResponses];
+
+export type PowermovesControlData = {
+    body: PowermoveControlWritable;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/powermoves/{id}/control';
+};
+
+export type PowermovesControlErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesControlError = PowermovesControlErrors[keyof PowermovesControlErrors];
+
+export type PowermovesControlResponses = {
+    /**
+     * OK
+     */
+    200: PowermoveCursor;
+};
+
+export type PowermovesControlResponse = PowermovesControlResponses[keyof PowermovesControlResponses];
+
+export type PowermovesCursorData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/powermoves/{id}/cursor';
+};
+
+export type PowermovesCursorErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesCursorError = PowermovesCursorErrors[keyof PowermovesCursorErrors];
+
+export type PowermovesCursorResponses = {
+    /**
+     * OK
+     */
+    200: PowermoveCursor;
+};
+
+export type PowermovesCursorResponse = PowermovesCursorResponses[keyof PowermovesCursorResponses];
+
+export type PowermovesMembersData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: {
+        /**
+         * 1-based page number.
+         */
+        page?: number;
+        /**
+         * Items per page. Defaults to the instance's configured maximum (service.maxitemsperpage, reported as max_items_per_page by /info) and is silently capped at it; asking for more is not an error.
+         */
+        per_page?: number;
+        /**
+         * Search query; filters the list to items matching this string.
+         */
+        q?: string;
+    };
+    url: '/powermoves/{id}/members';
+};
+
+export type PowermovesMembersErrors = {
+    /**
+     * Error
+     */
+    default: VikunjaErrorModel;
+};
+
+export type PowermovesMembersError = PowermovesMembersErrors[keyof PowermovesMembersErrors];
+
+export type PowermovesMembersResponses = {
+    /**
+     * OK
+     */
+    200: PaginatedInt64;
+};
+
+export type PowermovesMembersResponse = PowermovesMembersResponses[keyof PowermovesMembersResponses];
 
 export type ProjectsListData = {
     body?: never;

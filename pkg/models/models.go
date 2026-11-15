@@ -63,6 +63,8 @@ func GetTables() []interface{} {
 		&Bucket{},
 		&UnsplashPhoto{},
 		&SavedFilter{},
+		&Powermove{},
+		&PowermoveTask{},
 		&Subscription{},
 		&Favorite{},
 		&APIToken{},
