@@ -533,6 +533,11 @@ func (d *dbTaskSearcher) Search(opts *taskSearchOptions) (tasks []*Task, totalCo
 	if err != nil {
 		return nil, 0, err
 	}
+	if opts.excludeArchived {
+		// Favorites can lie outside the normal project scope, including archived projects.
+		filterCond = builder.And(filterCond, builder.In("tasks.project_id",
+			builder.Select("id").From("projects").Where(builder.Eq{"is_archived": false})))
+	}
 
 	// Then return all tasks for that projects
 	var where builder.Cond
@@ -668,6 +673,10 @@ func (d *dbTaskSearcher) Search(opts *taskSearchOptions) (tasks []*Task, totalCo
 	needsDistinct := joinTaskBuckets && opts.projectViewID == 0
 
 	var selectCols = "tasks.*"
+	if opts.referenceOnly && !needsDistinct {
+		// Membership walks do not need every task's description and expanded relations in memory.
+		selectCols = "tasks.id, tasks.project_id, tasks.priority"
+	}
 	if needsDistinct && strings.Contains(orderby, "task_positions.") {
 		// Postgres requires ORDER BY expressions to be in the DISTINCT select list.
 		selectCols += ", task_positions.position"
