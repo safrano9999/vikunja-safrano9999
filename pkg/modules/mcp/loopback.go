@@ -65,17 +65,23 @@ func (m *Module) callTool(ctx context.Context, name string, rawArgs json.RawMess
 	if t.powermoveActions != nil {
 		return m.callPowermoveAction(ctx, t, token, args)
 	}
+	delete(args, powermoveBudgetOffset)
 	bases, err := takeWebUIBases(args)
 	if err != nil {
 		return nil, err
 	}
 	var fields fieldTree
+	_, explicitFields := args[fieldsParam]
+	_, explicitExpand := args["expand"]
 	// Without a projection, fields is a body field of the route (e.g. tasks bulk update).
 	if t.spec.projection != noProjection {
 		fields, err = takeFields(args)
 		if err != nil {
 			return nil, fmt.Errorf("mcp: invalid arguments for %s: %w", name, err)
 		}
+	}
+	if !explicitFields && !explicitExpand {
+		fields = powermoveBudgetTaskFields(t.op.OperationID)
 	}
 	req, err := t.newRequest(ctx, ec, args)
 	if err != nil {
