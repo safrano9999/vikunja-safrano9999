@@ -1,4 +1,6 @@
 # Powermove runtime settings, merged by SCRIPTS/safrano9999/config/config.sh.
+# Positive serialized MCP list-response byte budget; invalid/unset uses 20480.
+VIKUNJA_POWERMOVE_BUDGET_MAX_RESPONSE_BYTES=20480
 # Maximum attachment size in MiB, integer 1–256; invalid/unset uses 2.
 VIKUNJA_POWERMOVE_VAULT_MAX_FILE_MB=2
 # Optional dedicated staging root; provision a numeric user-ID subdirectory.
