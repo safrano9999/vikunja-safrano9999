@@ -610,3 +610,18 @@ func TestCollectRoutes_CoreKeyCollisionPanics(t *testing.T) {
 		CollectRoutesForAPITokenUsage(echo.RouteInfo{Method: "GET", Path: "/api/v1/projects/background/:project"}, true)
 	})
 }
+
+func TestPowermoveFollowRouteScopes(t *testing.T) {
+	resetAPITokenRoutes(t)
+	for _, method := range []string{"POST", "DELETE"} {
+		CollectRoutesForAPITokenUsage(echo.RouteInfo{Method: method, Path: "/api/v2/subscriptions/:entity/:entityID"}, true)
+	}
+	CollectRoutesForAPITokenUsage(echo.RouteInfo{Method: "PUT", Path: "/api/v1/subscriptions/:entity/:entityID"}, true)
+	create := &APIToken{APIPermissions: APIPermissions{"subscriptions": {"create"}}}
+	assert.True(t, create.CanUseRoute("/api/v2/subscriptions/:entity/:entityID", "POST"))
+	assert.False(t, create.CanUseRoute("/api/v2/subscriptions/:entity/:entityID", "DELETE"))
+	assert.False(t, create.CanUseRoute("/api/v1/subscriptions/:entity/:entityID", "PUT"))
+	unrelated := &APIToken{APIPermissions: APIPermissions{"tasks": {"update"}}}
+	assert.False(t, unrelated.CanUseRoute("/api/v2/subscriptions/:entity/:entityID", "POST"))
+	assert.False(t, unrelated.CanUseRoute("/api/v2/subscriptions/:entity/:entityID", "DELETE"))
+}
