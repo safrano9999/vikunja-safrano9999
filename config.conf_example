@@ -1,0 +1,6 @@
+# Powermove runtime settings, merged by SCRIPTS/safrano9999/config/config.sh.
+# Maximum attachment size in MiB, integer 1–256; invalid/unset uses 2.
+VIKUNJA_POWERMOVE_VAULT_MAX_FILE_MB=2
+# Optional dedicated staging root; provision a numeric user-ID subdirectory.
+# Empty disables file_path/save_path; remote Base64 transfers still work.
+VIKUNJA_POWERMOVE_VAULT_PATH=
