@@ -129,8 +129,12 @@ func describe(oapi *huma.OpenAPI, op *huma.Operation, spec *toolSpec) string {
 	if op.Method == http.MethodPatch {
 		s += " Only fields present in the arguments are changed."
 	}
-	if linkKindFor(op.OperationID) != "" {
-		s += " Optional web_ui_bases adds labeled URLs to web_links. Bases are supplied by the caller and used only for this call. Without bases, web_links reports missing_base_url."
+	if kind := linkKindFor(op.OperationID); kind != "" {
+		if kind == "authenticated_task" {
+			s += " powermove_link adds link: /tasks/{id} to every task. Optional web_ui_bases adds labeled absolute web_links for this call."
+		} else {
+			s += " Optional web_ui_bases adds labeled URLs to web_links. Bases are supplied by the caller and used only for this call. Without bases, web_links reports missing_base_url."
+		}
 	}
 	if strings.HasPrefix(op.OperationID, "shares-") {
 		s += " Requires the corresponding projects_shares token scope and project-admin permission. Returned hashes and share URLs grant access and must be handled as secrets. Creating a share requires an explicit user request."
