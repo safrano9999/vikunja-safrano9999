@@ -29,7 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const watchTool = "vikunja_watchvikunja_scan"
+const watchTool = "powermove_watchvikunja_scan"
 
 type watchScanResponse struct {
 	ScannedAt     time.Time `json:"scanned_at"`
@@ -139,14 +139,20 @@ func TestMCP_WatchvikunjaScan(t *testing.T) {
 		"tasks":  {"read_all"},
 	})
 	require.Contains(t, reader.toolNames(), watchTool)
+	assert.NotContains(t, reader.toolNames(), "vikunja_watchvikunja_scan")
+	registered := 0
 	for _, tool := range reader.listTools() {
 		if tool["name"] == watchTool {
+			registered++
 			annotations := tool["annotations"].(map[string]any)
 			assert.Equal(t, true, annotations["readOnlyHint"])
 			assert.Equal(t, false, annotations["destructiveHint"])
 			assert.Equal(t, false, annotations["openWorldHint"])
 		}
 	}
+	assert.Equal(t, 1, registered, "the scanner must have one direct registration")
+	oldName := reader.callTool("do_action", map[string]any{"action": "vikunja_watchvikunja_scan"})
+	assert.Equal(t, true, oldName["isError"], "the old spelling must not remain as an alias")
 	actions := findActions(t, reader, map[string]any{"action": watchTool})
 	require.Len(t, actions, 1)
 	assert.Equal(t, true, actions[0]["annotations"].(map[string]any)["readOnlyHint"])

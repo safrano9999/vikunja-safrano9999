@@ -220,7 +220,7 @@ func TestMCP_ToolsListMatchesScopes(t *testing.T) {
 		"tasks_list",
 		"tasks_read",
 		"powermove_scalpel",
-		"vikunja_watchvikunja_scan",
+		"powermove_watchvikunja_scan",
 		"tasks_create",
 		"tasks_update",
 		"tasks_delete",

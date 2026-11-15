@@ -154,13 +154,13 @@ func TestMCP_Catalog_EveryExposedOperationIsReachable(t *testing.T) {
 	c := newAllScopesMCPClient(t)
 	var reachable []string
 	for name := range c.toolNames() {
-		if name == "vikunja_watchvikunja_scan" || strings.HasPrefix(name, "powermove_") || name == "find_action" || name == "do_action" || name == "filter_syntax" {
+		if strings.HasPrefix(name, "powermove_") || name == "find_action" || name == "do_action" || name == "filter_syntax" {
 			continue
 		}
 		reachable = append(reachable, name)
 	}
 	for _, a := range findActions(t, c, map[string]any{}) {
-		if a["name"] != "vikunja_watchvikunja_scan" && !strings.HasPrefix(a["name"].(string), "powermove_") {
+		if !strings.HasPrefix(a["name"].(string), "powermove_") {
 			reachable = append(reachable, a["name"].(string))
 		}
 	}

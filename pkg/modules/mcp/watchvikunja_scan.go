@@ -30,7 +30,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const watchScanTool = "vikunja_watchvikunja_scan"
+const watchScanTool = "powermove_watchvikunja_scan"
 
 type watchScanOptions struct {
 	IncludeChecked bool  `json:"include_checked"`

@@ -1,8 +1,10 @@
 # Watchvikunja scan
 
-`vikunja_watchvikunja_scan` implements private task #191 as an additional native
+`powermove_watchvikunja_scan` implements private task #191 as an additional native
 MCP tool. It is available directly and through `find_action` / `do_action`.
-The name follows #191; it is not an alias for the removed `powermove` tool.
+The name uses the `powermove_` prefix required for our extensions. The earlier
+`vikunja_watchvikunja_scan` spelling is not registered as an alias. This remains
+the single scan implementation in PR #10, separate from Powermove list/cursor management.
 
 ```json
 {}
