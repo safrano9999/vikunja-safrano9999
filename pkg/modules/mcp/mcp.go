@@ -196,13 +196,13 @@ func (m *Module) originIsTrustedByCORS(req *http.Request) bool {
 
 // Written instead of returned: error_handler.go rewrites a returned 413 into the generic "file is too large" error.
 func limitRequestBody(c *echo.Context, req *http.Request) (proceed bool, err error) {
-	req.Body = http.MaxBytesReader(c.Response(), req.Body, maxRequestBytes)
+	req.Body = http.MaxBytesReader(c.Response(), req.Body, powermoveVaultRequestLimit())
 	body, err := io.ReadAll(req.Body)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			return false, c.JSON(http.StatusRequestEntityTooLarge, map[string]string{
-				"message": fmt.Sprintf("MCP request body must not exceed %d bytes", maxRequestBytes),
+				"message": fmt.Sprintf("MCP request body must not exceed %d bytes", powermoveVaultRequestLimit()),
 			})
 		}
 		return false, echo.NewHTTPError(http.StatusBadRequest, "could not read request body")
