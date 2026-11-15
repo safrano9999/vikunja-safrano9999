@@ -11,14 +11,10 @@ Pull=never
 ContainerName=vikunja
 Network=rafael
 EnvironmentFile=/var/home/rafael/container-config/vikunja/vikunja.env
-Environment=VIKUNJA_POWERMOVE_EPHEMERAL=1
-Environment=VIKUNJA_POWERMOVE_TEMPORARYPATH=/run/vikunja/powermove
 Volume=vikunja-mcp-files:/app/vikunja/files:Z
-Volume=/tmp/vikunja-powermove-rafael:/run/vikunja/powermove:Z
 LogDriver=journald
 
 [Service]
-ExecStartPre=/usr/bin/podman unshare /usr/bin/python3 /var/home/rafael/container-config/vikunja/prepare-powermove.py
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=90

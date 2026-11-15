@@ -154,7 +154,7 @@ func TestMCP_Catalog_EveryExposedOperationIsReachable(t *testing.T) {
 	c := newAllScopesMCPClient(t)
 	var reachable []string
 	for name := range c.toolNames() {
-		if strings.HasPrefix(name, "powermove_") || name == "find_action" || name == "do_action" || name == "filter_syntax" || name == "powermove" {
+		if strings.HasPrefix(name, "powermove_") || name == "find_action" || name == "do_action" || name == "filter_syntax" {
 			continue
 		}
 		reachable = append(reachable, name)
