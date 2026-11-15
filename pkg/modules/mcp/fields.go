@@ -61,7 +61,7 @@ func fieldsSchema() *jsonschema.Schema {
 		Type:        "array",
 		Items:       &jsonschema.Schema{Type: "string", MinLength: &one},
 		MinItems:    &one,
-		Description: `Return only these response fields. Dot paths select nested fields, also inside arrays (e.g. ["id", "title", "labels.title"]). Omit for the full response.`,
+		Description: `Return only these response fields. Dot paths select nested fields, also inside arrays (e.g. ["id", "title", "labels.title"]). Omit for slim task lists or the full response on other reads.`,
 	}
 }
 

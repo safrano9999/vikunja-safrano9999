@@ -59,7 +59,8 @@ func init() {
     "events":{"type":"array","items":{"type":"string"},"minItems":1,"uniqueItems":true},
     "secret":{"type":"string","description":"HMAC signing secret. Empty string clears it on update."},
     "page":{"type":"integer","minimum":1},
-    "per_page":{"type":"integer","minimum":1}
+    "per_page":{"type":"integer","minimum":1},
+    "powermove_offset":{"type":"integer","minimum":0}
    },
    "oneOf":[
     {"properties":{"action":{"const":"events"}}},

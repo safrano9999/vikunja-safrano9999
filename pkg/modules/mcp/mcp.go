@@ -49,12 +49,13 @@ const (
 )
 
 type Module struct {
-	powermoveOperations map[string]*huma.Operation
-	powermove           *powermove.Store
-	api                 huma.API
-	index               map[string]*tool
-	order               []*tool
-	authorize           func(token *models.APIToken, path, method string) bool
+	powermove *powermove.Store
+	powermoveBudgetBytes int
+	powermoveOperations  map[string]*huma.Operation
+	api                  huma.API
+	index                map[string]*tool
+	order                []*tool
+	authorize            func(token *models.APIToken, path, method string) bool
 
 	streamable  http.Handler
 	origin      *http.CrossOriginProtection
@@ -69,12 +70,13 @@ func New(api huma.API, allowOrigin func(origin string) bool) (*Module, error) {
 		return nil, err
 	}
 	m := &Module{
-		api:         api,
-		index:       index,
-		order:       order,
-		authorize:   (*models.APIToken).CanUseRoute,
-		origin:      http.NewCrossOriginProtection(),
-		allowOrigin: allowOrigin,
+		powermoveBudgetBytes: powermoveBudgetLimit(),
+		api:                  api,
+		index:                index,
+		order:                order,
+		authorize:            (*models.APIToken).CanUseRoute,
+		origin:               http.NewCrossOriginProtection(),
+		allowOrigin:          allowOrigin,
 	}
 	m.powermove, err = newPowermoveStore()
 	if err != nil {
@@ -136,6 +138,9 @@ func (m *Module) addToolsAuthorizedBy(srv *mcp.Server, token *models.APIToken) {
 func (m *Module) rawToolHandler(name string) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		result, err := m.callTool(ctx, name, req.Params.Arguments)
+		if err == nil {
+			result, err = m.powermoveBudgetResponse(req.Params.Arguments, result)
+		}
 		if err != nil {
 			//nolint:nilerr // Domain errors use MCP tool results.
 			return &mcp.CallToolResult{
@@ -143,15 +148,7 @@ func (m *Module) rawToolHandler(name string) mcp.ToolHandler {
 				Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}},
 			}, nil
 		}
-		body, err := json.Marshal(result)
-		if err != nil {
-			return nil, fmt.Errorf("mcp: marshal %s result: %w", name, err)
-		}
-		res := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
-		if _, isObject := result.(map[string]any); isObject {
-			res.StructuredContent = result
-		}
-		return res, nil
+		return powermoveResult(result)
 	}
 }
 
