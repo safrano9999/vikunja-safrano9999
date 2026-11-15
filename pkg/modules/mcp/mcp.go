@@ -120,6 +120,7 @@ func (m *Module) addToolsAuthorizedBy(srv *mcp.Server, token *models.APIToken) {
 			Name:        t.name,
 			Description: t.description,
 			InputSchema: t.spec.schema,
+			Annotations: t.annotations,
 		}, m.rawToolHandler(t.name))
 	}
 	m.installCatalogTools(srv, catalog)

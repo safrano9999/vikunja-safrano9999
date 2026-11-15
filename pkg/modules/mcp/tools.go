@@ -31,6 +31,7 @@ import (
 )
 
 type tool struct {
+	annotations      *mcp.ToolAnnotations
 	powermoveActions []powermoveAction
 	name             string
 	op               *huma.Operation
@@ -100,6 +101,7 @@ func buildTools(oapi *huma.OpenAPI, groupPrefix string) (map[string]*tool, []*to
 			}
 			ct, _ := bodyMedia(c.op)
 			index[name] = &tool{
+				annotations: shareAnnotations(c.op.OperationID),
 				name:        name,
 				op:          c.op,
 				echoPath:    groupPrefix + echoPath(c.op.Path),
