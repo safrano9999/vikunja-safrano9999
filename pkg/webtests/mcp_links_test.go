@@ -42,8 +42,10 @@ func TestMCP_TaskWebLinks(t *testing.T) {
 	require.Len(t, urls, 2)
 	assert.Equal(t, "https://example.org/vikunja/tasks/1", urls[0].(map[string]any)["url"])
 	assert.NotContains(t, task, "id")
+	task = nil
 	toolResultJSON(t, c.callTool("tasks_read", map[string]any{"task": 1}), &task)
-	assert.Equal(t, "missing_base_url", task["web_links"].(map[string]any)["status"])
+	assert.Equal(t, "/tasks/1", task["link"])
+	assert.NotContains(t, task, "web_links")
 	denied := newMCPClientOn(t, c.e, mcpProjectsReadToken)
 	assert.NotContains(t, denied.toolNames(), "tasks_read")
 	assert.Contains(t, denied.rpc("tools/call", map[string]any{

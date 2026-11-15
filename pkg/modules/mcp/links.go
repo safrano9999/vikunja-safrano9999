@@ -36,7 +36,7 @@ type webUIBase struct {
 
 func linkKindFor(operation string) string {
 	switch operation {
-	case "tasks-read", "tasks-create":
+	case "tasks-read", "tasks-create", "tasks-list", "project-tasks-list", "project-view-tasks-list", "tasks-read-by-index":
 		return "authenticated_task"
 	case "shares-read", "shares-create", "shares-list":
 		return "project_share"
@@ -124,6 +124,9 @@ func addWebLinks(operation string, args map[string]json.RawMessage, bases []webU
 	if !ok {
 		return projected
 	}
+	if kind == "authenticated_task" {
+		return powermoveLink(args, bases, out, source)
+	}
 	if operation == "shares-list" {
 		items, _ := source["items"].([]any)
 		links := make([]any, 0, len(items))
@@ -187,4 +190,28 @@ func resourceWebLinks(kind string, args map[string]json.RawMessage, bases []webU
 	result["status"] = "available"
 	result["urls"] = links
 	return result
+}
+
+// powermoveLink uses original IDs even when the caller projects them out.
+func powermoveLink(args map[string]json.RawMessage, bases []webUIBase, out, source map[string]any) map[string]any {
+	if originals, isList := source["items"].([]any); isList {
+		items, _ := out["items"].([]any)
+		for i, value := range items {
+			item, projectedOK := value.(map[string]any)
+			original, sourceOK := originals[i].(map[string]any)
+			if projectedOK && sourceOK {
+				powermoveLink(args, bases, item, original)
+			}
+		}
+		return out
+	}
+	id, ok := source["id"].(json.Number)
+	if !ok {
+		return out
+	}
+	out["link"] = "/tasks/" + id.String()
+	if len(bases) > 0 {
+		out["web_links"] = resourceWebLinks("authenticated_task", args, bases, source)
+	}
+	return out
 }
