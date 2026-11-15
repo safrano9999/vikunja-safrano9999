@@ -64,3 +64,8 @@ The contents of [`desktop/`](desktop/) are licensed under
 ### Unsplash Images
 
 Background images from Unsplash are distributed under the [Unsplash License](https://unsplash.com/license). The license requires giving credit to the photographer and Unsplash. See [Unsplash’s terms](https://unsplash.com/terms) for more information.
+
+## Private fork Powermove tools
+
+See [Powermove MCP extensions](docs/private-fork/powermove.md) for the six features,
+examples, permissions, Watermill receiver contract and runtime limits.

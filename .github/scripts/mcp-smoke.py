@@ -1,4 +1,5 @@
 """Run only on the GitHub runner against its disposable PostgreSQL-backed app."""
+import base64
 import datetime
 import json
 import os
@@ -46,19 +47,17 @@ def action(token, name, arguments, error=False):
     return tool(token, 'do_action', {'action': name, 'arguments': arguments}, error)
 
 
-def setup(mode):
+def setup():
     jwt = request('/login', {'username': 'ci-reviewer', 'password': os.environ['CI_USER_PASSWORD']})['token']
     expires = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2)).isoformat()
+    routes = request('/routes', token=jwt)
+    permissions = {group: list(actions) for group, actions in routes.items() if not group.startswith('$')}
     token = request('/tokens', {
         'title': 'disposable smoke test', 'expires_at': expires,
-        'permissions': {
-            'mcp': ['access'], 'tasks': ['read_one', 'read_all', 'create', 'update'],
-            'projects': ['read_one', 'read_all', 'create'],
-            'projects_shares': ['read_one', 'read_all', 'create', 'delete'],
-        },
+        'permissions': permissions,
     }, jwt)['token']
     project = tool(token, 'projects_create', {'title': 'Disposable test project'})
-    task = tool(token, 'tasks_create', {'project': project['id'], 'title': 'Check explicit mutation'})
+    task = tool(token, 'tasks_create', {'project': project['id'], 'title': 'Check explicit mutation', 'description': '<p>Before edit</p>'})
     bases = [{'label': 'public', 'url': 'https://example.invalid/vikunja/'},
              {'label': 'vpn', 'url': 'http://100.64.0.1:3456/'}]
     linked = tool(token, 'tasks_read', {'task': task['id'], 'web_ui_bases': bases})
@@ -71,17 +70,44 @@ def setup(mode):
     assert share['web_links']['kind'] == 'project_share'
     action(token, 'shares_delete', {'project': project['id'], 'share': share['id']})
     action(token, 'shares_read', {'project': project['id'], 'share': share['id']}, error=True)
-    run = tool(token, 'powermove', {
-        'action': 'start', 'scope': 'one disposable task', 'task_ids': [task['id']],
-        'checkpoint': {'rule_version': 1, 'rules': 'wait for Go', 'approvals': 'read only', 'outcome': ''},
-    })['run']
-    assert run['ephemeral'] == (mode == '1')
+    assert linked['link'] == f"/tasks/{task['id']}"
+    events = tool(token, 'powermove_hooks', {'action': 'events'})
+    assert 'task.updated' in events
+    hook = tool(token, 'powermove_hooks', {
+        'action': 'create', 'project_id': project['id'],
+        'target_url': 'https://example.invalid/hooks', 'events': ['task.updated'], 'secret': 'ci-signing-secret',
+    })
+    assert not hook.get('secret')
+    updated = tool(token, 'powermove_hooks', {
+        'action': 'update', 'project_id': project['id'], 'webhook_id': hook['id'],
+        'target_url': 'https://example.invalid/next', 'secret': 'ci-rotated-secret',
+    })
+    assert updated['target_url'].endswith('/next') and not updated.get('secret')
+    tool(token, 'powermove_hooks', {'action': 'delete', 'project_id': project['id'], 'webhook_id': hook['id']})
+    preview = tool(token, 'powermove_scalpel', {'task': task['id'], 'find': 'Before', 'replace': 'After', 'dry_run': True})
+    assert preview['replacements'] == 1
+    assert 'Before' in tool(token, 'tasks_read', {'task': task['id']})['description']
+    tool(token, 'powermove_scalpel', {'task': task['id'], 'find': 'Before', 'replace': 'After'})
+    tool(token, 'powermove_scalpel', {'task': task['id'], 'find': 'Before', 'replace': 'After'}, error=True)
+    attachment = tool(token, 'powermove_vault', {
+        'action': 'upload', 'task': task['id'], 'file_name': 'ci.txt',
+        'mime_type': 'text/plain', 'base64': base64.b64encode(b'CI attachment').decode(),
+    })
+    tool(token, 'powermove_follow', {'action': 'delete', 'entity': 'task', 'entity_id': task['id']})
+    tool(token, 'powermove_follow', {'action': 'create', 'entity': 'task', 'entity_id': task['id']})
+    listed = tool(token, 'tasks_list', {'filter': f"project_id = {project['id']}", 'per_page': 50})
+    assert listed['returned_count'] == 1 and listed['next_arguments'] is None
+    assert 'description' not in listed['items'][0]
+    catalog = tool(token, 'find_action', {})['actions']
+    for name in ['powermove_hooks', 'powermove_scalpel', 'powermove_vault', 'powermove_follow']:
+        assert any(entry['name'] == name for entry in catalog)
+    assert not any(entry['name'] == 'powermove' for entry in catalog)
+    action(token, 'powermove', {'action': 'start'}, error=True)
     tool(token, 'tasks_update', {'task': task['id'], 'title': 'Explicit change persists'})
-    tool(token, 'powermove', {'action': 'advance', 'id': run['id'], 'revision': 1}, error=True)
     fd = os.open(STATE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w') as state:
-        json.dump({'token': token, 'task': task['id'], 'run': run['id'], 'mode': mode}, state)
-    print(f'Mode {mode}: task links, share lifecycle and Powermove verified')
+        json.dump({'token': token, 'task': task['id'], 'attachment': attachment['id']}, state)
+    print('Task links, share lifecycle and all six Powermove features verified')
 
 
 def resume():
@@ -89,14 +115,19 @@ def resume():
     token = state['token']
     task = tool(token, 'tasks_read', {'task': state['task']})
     assert task['title'] == 'Explicit change persists'
-    tool(token, 'powermove', {'action': 'read', 'id': state['run']}, error=state['mode'] == '1')
-    if state['mode'] == '0':
-        tool(token, 'powermove', {'action': 'end', 'id': state['run'], 'revision': 1})
+    assert 'After' in task['description']
+    attachment = tool(token, 'powermove_vault', {
+        'action': 'download', 'task': state['task'], 'attachment_id': state['attachment'],
+    })
+    assert base64.b64decode(attachment['base64']) == b'CI attachment'
+    assert attachment['next_offset'] is None
+    action(token, 'powermove', {}, error=True)
     STATE.unlink()
-    print(f"Mode {state['mode']}: restart semantics and ordinary task persistence verified")
+    print('Restart preserved tasks and attachments; old tool remains absent')
+
 
 
 if sys.argv[1] == 'setup':
-    setup(sys.argv[2])
+    setup()
 else:
     resume()
