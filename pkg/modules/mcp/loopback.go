@@ -62,6 +62,9 @@ func (m *Module) callTool(ctx context.Context, name string, rawArgs json.RawMess
 	if err != nil {
 		return nil, fmt.Errorf("mcp: invalid arguments for %s: %w", name, err)
 	}
+	if t.powermoveActions != nil {
+		return m.callPowermoveAction(ctx, t, token, args)
+	}
 	bases, err := takeWebUIBases(args)
 	if err != nil {
 		return nil, err

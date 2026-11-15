@@ -48,6 +48,7 @@ const (
 )
 
 type Module struct {
+	powermoveOperations map[string]*huma.Operation
 	api       huma.API
 	index     map[string]*tool
 	order     []*tool
@@ -73,6 +74,7 @@ func New(api huma.API, allowOrigin func(origin string) bool) (*Module, error) {
 		origin:      http.NewCrossOriginProtection(),
 		allowOrigin: allowOrigin,
 	}
+	m.installPowermoveExtensions()
 	m.streamable = m.newStreamableHandler()
 	return m, nil
 }
