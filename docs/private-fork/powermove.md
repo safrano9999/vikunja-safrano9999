@@ -17,3 +17,6 @@ Multi-operation tools use `action`. The same API-token route scopes and model
 permissions apply through direct calls and `do_action`; discovery is filtered by
 those scopes. Configurable limits are not secrets. Never store signing keys or
 API tokens in this documentation.
+
+Additional private-fork tool: [Watchvikunja scan](watchvikunja_scan.md), specified
+in task #191 and delivered as a separate PR after the eight Powermove PRs.

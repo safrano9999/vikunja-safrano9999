@@ -57,7 +57,7 @@ func TestMCP_Catalog_FindActionFollowsScopes(t *testing.T) {
 }
 func TestMCP_Catalog_FindActionDescriptionListsAuthorizedAreas(t *testing.T) {
 	desc := newMCPClient(t, mcpFullToken).toolDescription("find_action")
-	assert.Equal(t, "Discover additional Vikunja actions for: labels, powermove, project_views, sharing, tasks. Returns only actions your token authorizes; pass action or resource for full input schemas. Call with no arguments to list all action names. Invoke them with do_action.", desc)
+	assert.Equal(t, "Discover additional Vikunja actions for: labels, powermove, project_views, sharing, tasks, watchvikunja. Returns only actions your token authorizes; pass action or resource for full input schemas. Call with no arguments to list all action names. Invoke them with do_action.", desc)
 }
 func TestMCP_Catalog_FindActionReturnsSchemas(t *testing.T) {
 	c := newMCPClient(t, mcpFullToken)
@@ -154,13 +154,13 @@ func TestMCP_Catalog_EveryExposedOperationIsReachable(t *testing.T) {
 	c := newAllScopesMCPClient(t)
 	var reachable []string
 	for name := range c.toolNames() {
-		if strings.HasPrefix(name, "powermove_") || name == "find_action" || name == "do_action" || name == "filter_syntax" {
+		if name == "vikunja_watchvikunja_scan" || strings.HasPrefix(name, "powermove_") || name == "find_action" || name == "do_action" || name == "filter_syntax" {
 			continue
 		}
 		reachable = append(reachable, name)
 	}
 	for _, a := range findActions(t, c, map[string]any{}) {
-		if !strings.HasPrefix(a["name"].(string), "powermove_") {
+		if a["name"] != "vikunja_watchvikunja_scan" && !strings.HasPrefix(a["name"].(string), "powermove_") {
 			reachable = append(reachable, a["name"].(string))
 		}
 	}
