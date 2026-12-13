@@ -46,9 +46,9 @@ def export_dockerfile():
 
 # Export both architectures without assembling a runtime image.
 FROM scratch AS release-binaries
-COPY --from=apibuilder /build/vikunja-* /vikunja
-COPY --from=apibuilder /etc/ssl/certs/ca-certificates.crt /ca-certificates.crt
-COPY --from=apibuilder /go/src/code.vikunja.io/api/LICENSE /LICENSE
+COPY --from=apibuilder /build/vikunja-* /release/vikunja
+COPY --from=apibuilder /etc/ssl/certs/ca-certificates.crt /release/ca-certificates.crt
+COPY --from=apibuilder /go/src/code.vikunja.io/api/LICENSE /release/LICENSE
 """)
 
 
@@ -63,7 +63,7 @@ def package():
         "targets": {},
     }
     for arch in ARCHES:
-        root = Path("/tmp/binary-output") / ("linux_" + arch)
+        root = Path("/tmp/binary-output") / ("linux_" + arch) / "release"
         require({p.name for p in root.iterdir()} == FILES, "Unexpected binary export contents")
         check_elf(root / "vikunja", arch)
         command = [str(root / "vikunja"), "version"]
