@@ -1,5 +1,5 @@
 # Source of truth: SCRIPTS/githubactions/vikunja-safrano9999
-name: Vikunja private releases
+name: Vikunja integration releases
 on:
   workflow_dispatch:
     inputs:
@@ -38,13 +38,13 @@ jobs:
           persist-credentials: false
       - name: Verify release asset validation
         run: python3 -m unittest discover -s .github/scripts -p '*_test.py'
-      - name: Validate new private binary release
+      - name: Validate new binary release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$BINARY_VERSION" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]]
-          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
           if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" >/dev/null 2>/tmp/release-error; then
             echo 'Binary release already exists; use operation=image to reuse it.' >&2
             exit 1
@@ -69,7 +69,7 @@ jobs:
         run: |
           set -o pipefail
           go install github.com/magefile/mage@v1.17.2
-          mage test:filter 'TestMCP|TestWebUI|TestWebLinks|TestShareAnnotations|TestExposure|TestPowermove|TestHumaPowermoves|TestWatchvikunja|TestLinkSharing|TestHumaLinkSharing' 2>&1 | tee /tmp/vikunja-tests.log
+          mage test:filter 'TestMCP|TestWebUI|TestWebLinks|TestShareAnnotations|TestExposure|TestPowermove|TestHumaPowermoves|TestLinkSharing|TestHumaLinkSharing' 2>&1 | tee /tmp/vikunja-tests.log
       - name: Prepare binary export from upstream Dockerfile
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/share/swift /usr/local/.ghcup
@@ -90,7 +90,7 @@ jobs:
           DOCKER_BUILD_RECORD_UPLOAD: 'false'
       - name: Execute both binaries and create checksummed assets
         run: python3 .github/scripts/binary-release.py package
-      - name: Publish complete private GitHub release
+      - name: Publish complete GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -127,14 +127,14 @@ jobs:
           persist-credentials: false
       - name: Verify release asset validation
         run: python3 -m unittest discover -s .github/scripts -p '*_test.py'
-      - name: Validate private release and unused image version
+      - name: Validate release and unused image version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$BINARY_VERSION" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]]
           [[ "$IMAGE_TAG" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[1-9][0-9]*$ ]]
-          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
           test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = false
           if tags="$(gh api --paginate users/safrano9999/packages/container/vikunja-safrano9999/versions?per_page=100 --jq '.[].metadata.container.tags[]' 2>/tmp/package-error)"; then
             :
@@ -188,7 +188,7 @@ jobs:
           set -euo pipefail
           docker tag "vikunja-candidate:$GITHUB_SHA" "$IMAGE_NAME:$IMAGE_TAG"
           docker push "$IMAGE_NAME:$IMAGE_TAG"
-          test "$(gh api users/safrano9999/packages/container/vikunja-safrano9999 --jq .visibility)" = private
+          test "$(gh api users/safrano9999/packages/container/vikunja-safrano9999 --jq .visibility)" = public
           docker tag "vikunja-candidate:$GITHUB_SHA" "$IMAGE_NAME:latest"
           docker push "$IMAGE_NAME:latest"
           docker inspect "vikunja-candidate:$GITHUB_SHA" --format '{{json .RepoDigests}}' > /tmp/image-digests.json

@@ -49,11 +49,11 @@ const (
 
 type Module struct {
 	powermoveBudgetBytes int
-	powermoveOperations map[string]*huma.Operation
-	api       huma.API
-	index     map[string]*tool
-	order     []*tool
-	authorize func(token *models.APIToken, path, method string) bool
+	powermoveOperations  map[string]*huma.Operation
+	api                  huma.API
+	index                map[string]*tool
+	order                []*tool
+	authorize            func(token *models.APIToken, path, method string) bool
 
 	streamable  http.Handler
 	origin      *http.CrossOriginProtection
