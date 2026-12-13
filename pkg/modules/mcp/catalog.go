@@ -116,7 +116,7 @@ func catalogActions(catalog []*tool, action, resource string) []actionInfo {
 		info := actionInfo{
 			Name:        t.name,
 			Description: t.description,
-			Annotations: shareAnnotations(t.op.OperationID),
+			Annotations: t.annotations,
 		}
 		if action != "" || resource != "" {
 			info.InputSchema = t.spec.schema

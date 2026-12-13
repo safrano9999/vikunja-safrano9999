@@ -110,14 +110,17 @@ func (m *Module) addToolsAuthorizedBy(srv *mcp.Server, token *models.APIToken) {
 			continue
 		}
 		takesFilter = takesFilter || t.spec.takesFilter()
-		if !t.typed {
+		if !t.typed || t.powermoveActions != nil {
 			catalog = append(catalog, t)
+		}
+		if !t.typed {
 			continue
 		}
 		srv.AddTool(&mcp.Tool{
 			Name:        t.name,
 			Description: t.description,
 			InputSchema: t.spec.schema,
+			Annotations: t.annotations,
 		}, m.rawToolHandler(t.name))
 	}
 	m.installCatalogTools(srv, catalog)
@@ -223,3 +226,4 @@ func countBatchMessages(body []byte) (count int, isBatch bool) {
 	}
 	return count, true
 }
+
