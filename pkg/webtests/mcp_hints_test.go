@@ -167,5 +167,5 @@ func TestMCP_Hints_UnmatchedResourceListsAreas(t *testing.T) {
 		Hint string `json:"hint"`
 	}
 	toolResultJSON(t, c.callTool("find_action", map[string]any{"resource": "nope"}), &out)
-	assert.Contains(t, out.Hint, "Areas: labels, sharing, tasks")
+	assert.Contains(t, out.Hint, "Areas: labels, powermove, sharing, tasks")
 }

@@ -212,6 +212,8 @@ func TestInit_BuildsToolIndex(t *testing.T) {
 		names = append(names, tl.name)
 	}
 	assert.ElementsMatch(t, []string{
+		"powermove_scalpel",
+		"powermove_vault",
 		"things_list",
 		"things_read",
 		"things_create",

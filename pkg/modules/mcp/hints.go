@@ -85,7 +85,9 @@ func (t *tool) acceptedArgumentsHint() string {
 func catalogCallHint(catalog []*tool) mcp.Middleware {
 	names := map[string]bool{}
 	for _, t := range catalog {
-		names[t.name] = true
+		if !t.typed {
+			names[t.name] = true
+		}
 	}
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {

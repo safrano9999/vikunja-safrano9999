@@ -50,9 +50,10 @@ const (
 )
 
 type toolset struct {
-	index  map[string]*tool
-	order  []*tool
-	skills []*skill
+	powermoveOperations map[string]*huma.Operation
+	index               map[string]*tool
+	order               []*tool
+	skills              []*skill
 }
 
 type Module struct {
@@ -69,22 +70,24 @@ type Module struct {
 // allowOrigin (nil trusts none) admits the wildcard-port origins Vikunja's CORS config allows and the stdlib check does not.
 func New(api huma.API, allowOrigin func(origin string) bool) *Module {
 	m := &Module{
-		api: api,
-		tools: sync.OnceValue(func() *toolset {
-			index, order, err := buildTools(api.OpenAPI(), apiv2.GroupPrefix)
-			if err != nil {
-				panic(err)
-			}
-			loaded, err := loadSkills()
-			if err != nil {
-				panic(err)
-			}
-			return &toolset{index: index, order: order, skills: loaded}
-		}),
+		api:         api,
 		authorize:   (*models.APIToken).CanUseRoute,
 		origin:      http.NewCrossOriginProtection(),
 		allowOrigin: allowOrigin,
 	}
+	m.tools = sync.OnceValue(func() *toolset {
+		index, order, err := buildTools(api.OpenAPI(), apiv2.GroupPrefix)
+		if err != nil {
+			panic(err)
+		}
+		loaded, err := loadSkills()
+		if err != nil {
+			panic(err)
+		}
+		set := &toolset{index: index, order: order, skills: loaded}
+		m.installPowermoveExtensions(set)
+		return set
+	})
 	m.streamable = m.newStreamableHandler()
 	return m
 }
@@ -134,8 +137,10 @@ func (m *Module) addToolsAuthorizedBy(srv *mcp.Server, token *models.APIToken) (
 			continue
 		}
 		takesFilter = takesFilter || t.spec.takesFilter()
-		if !t.typed {
+		if !t.typed || t.powermoveActions != nil {
 			catalog = append(catalog, t)
+		}
+		if !t.typed {
 			continue
 		}
 		direct[t.name] = true
@@ -143,6 +148,7 @@ func (m *Module) addToolsAuthorizedBy(srv *mcp.Server, token *models.APIToken) (
 			Name:        t.name,
 			Description: t.description,
 			InputSchema: t.spec.schema,
+			Annotations: t.annotations,
 		}, m.rawToolHandler(t.name))
 	}
 	m.installCatalogTools(srv, catalog, direct)
@@ -215,13 +221,13 @@ func (m *Module) originIsTrustedByCORS(req *http.Request) bool {
 
 // Written instead of returned: error_handler.go rewrites a returned 413 into the generic "file is too large" error.
 func limitRequestBody(c *echo.Context, req *http.Request) (proceed bool, err error) {
-	req.Body = http.MaxBytesReader(c.Response(), req.Body, maxRequestBytes)
+	req.Body = http.MaxBytesReader(c.Response(), req.Body, powermoveVaultRequestLimit())
 	body, err := io.ReadAll(req.Body)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			return false, c.JSON(http.StatusRequestEntityTooLarge, map[string]string{
-				"message": fmt.Sprintf("MCP request body must not exceed %d bytes", maxRequestBytes),
+				"message": fmt.Sprintf("MCP request body must not exceed %d bytes", powermoveVaultRequestLimit()),
 			})
 		}
 		return false, echo.NewHTTPError(http.StatusBadRequest, "could not read request body")

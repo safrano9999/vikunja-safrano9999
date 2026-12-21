@@ -17,6 +17,8 @@
 package mcp
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -27,16 +29,19 @@ import (
 	"code.vikunja.io/api/pkg/models"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type tool struct {
-	name        string
-	op          *huma.Operation
-	echoPath    string
-	typed       bool
-	spec        *toolSpec
-	contentType string
-	description string
+	annotations      *mcp.ToolAnnotations
+	powermoveActions []powermoveAction
+	name             string
+	op               *huma.Operation
+	echoPath         string
+	typed            bool
+	spec             *toolSpec
+	contentType      string
+	description      string
 }
 
 type candidate struct {
@@ -98,6 +103,7 @@ func buildTools(oapi *huma.OpenAPI, groupPrefix string) (map[string]*tool, []*to
 			}
 			ct, _ := bodyMedia(c.op)
 			index[name] = &tool{
+				annotations: shareAnnotations(c.op.OperationID),
 				name:        name,
 				op:          c.op,
 				echoPath:    groupPrefix + echoPath(c.op.Path),
@@ -130,6 +136,16 @@ func describe(oapi *huma.OpenAPI, op *huma.Operation, spec *toolSpec) string {
 	if op.Method == http.MethodPatch {
 		s += " Only fields present in the arguments are changed."
 	}
+	if kind := linkKindFor(op.OperationID); kind != "" {
+		if kind == "authenticated_task" {
+			s += " powermove_link adds link: /tasks/{id} to every task. Optional web_ui_bases adds labeled absolute web_links for this call."
+		} else {
+			s += " Optional web_ui_bases adds labeled URLs to web_links. Bases are supplied by the caller and used only for this call. Without bases, web_links reports missing_base_url."
+		}
+	}
+	if strings.HasPrefix(op.OperationID, "shares-") {
+		s += " Requires the corresponding projects_shares token scope and project-admin permission. Returned hashes and share URLs grant access and must be handled as secrets. Creating a share requires an explicit user request."
+	}
 	if spec.hasFormatArg() {
 		s += " " + formatArgHint
 	}
@@ -140,6 +156,14 @@ func describe(oapi *huma.OpenAPI, op *huma.Operation, spec *toolSpec) string {
 }
 
 func (m *Module) authorized(t *tool, token *models.APIToken) bool {
+	if t.powermoveActions != nil {
+		for _, action := range t.powermoveActions {
+			if m.powermoveActionAllowed(action, token) {
+				return true
+			}
+		}
+		return false
+	}
 	return m.authorize(token, t.echoPath, t.op.Method)
 }
 
@@ -151,4 +175,24 @@ func (m *Module) authorizedNames(token *models.APIToken) []string {
 		}
 	}
 	return names
+}
+
+type powermoveAction struct {
+	name       string
+	operations []string
+	handler    func(context.Context, map[string]json.RawMessage) (any, error)
+}
+
+func shareAnnotations(operation string) *mcp.ToolAnnotations {
+	if !strings.HasPrefix(operation, "shares-") {
+		return nil
+	}
+	destructive := operation == "shares-delete"
+	openWorld := false
+	return &mcp.ToolAnnotations{
+		ReadOnlyHint:    operation == "shares-list" || operation == "shares-read",
+		DestructiveHint: &destructive,
+		IdempotentHint:  operation != "shares-create",
+		OpenWorldHint:   &openWorld,
+	}
 }

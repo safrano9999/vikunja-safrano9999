@@ -60,7 +60,8 @@ Read and list tools return every field by default; pass fields to get only the o
 Filter queries combine conditions with && and ||, not "and"/"or". Call ` + toolFilterSyntax + ` for the full filter syntax.
 More actions exist than the tools listed: ` + toolFindAction + ` (when listed) returns their names and input schemas, and ` + toolDoAction + ` runs one as {"action": "<name>", "arguments": {...}}, with the action's own arguments under "arguments".
 Many tasks in one call: tasks_bulk_create, tasks_bulk_update (when listed).
-Moving a task to a kanban bucket: project_views_list (find the kanban view), buckets_list (its buckets), then task_bucket_update (when listed).`
+Moving a task to a kanban bucket: project_views_list (find the kanban view), buckets_list (its buckets), then task_bucket_update (when listed).
+Task read/create/list results include link: /tasks/{id} through powermove_link. For absolute task or project-share links, pass web_ui_bases with user-supplied Web UI URLs and labels. Ask for a base if unknown. Never infer it from the MCP endpoint. Bases apply only to this call. Ordinary task URLs require the usual authentication. Project share URLs carry access capabilities. Create shares only on explicit request.`
 
 func buildToolSpec(oapi *huma.OpenAPI, op *huma.Operation) (*toolSpec, error) {
 	props := map[string]*jsonschema.Schema{}
@@ -132,6 +133,12 @@ func buildToolSpec(oapi *huma.OpenAPI, op *huma.Operation) (*toolSpec, error) {
 				required = append(required, "title")
 			}
 		}
+	}
+	if linkKindFor(op.OperationID) != "" {
+		if _, clash := props[webUIBasesParam]; clash {
+			return nil, fmt.Errorf("mcp: %s: %q collides with the Web UI bases argument", op.OperationID, webUIBasesParam)
+		}
+		props[webUIBasesParam] = webUIBasesSchema()
 	}
 	proj := projectionFor(oapi, op)
 	if proj != noProjection {
