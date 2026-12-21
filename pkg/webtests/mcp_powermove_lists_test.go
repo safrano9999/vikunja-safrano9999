@@ -246,13 +246,13 @@ func TestMCP_PowermoveListsArchivedAndDone(t *testing.T) {
 
 func TestMCP_PowermoveListsResumesWithBudgetArguments(t *testing.T) {
 	c := newAllScopesMCPClient(t)
-	first := powermoveCall(t, c, map[string]any{"action": "default"})
-	second := powermoveCall(t, c, map[string]any{"action": "create", "name": "Second"})
+	first := powermoveCall(t, c, map[string]any{"action": "create", "name": t.Name() + " first"})
+	second := powermoveCall(t, c, map[string]any{"action": "create", "name": t.Name() + " second"})
 	var page struct {
 		Items []models.Powermove `json:"items"`
 		Next  map[string]any     `json:"next_arguments"`
 	}
-	toolResultJSON(t, c.callTool("powermove_lists", map[string]any{"action": "list", "per_page": 1}), &page)
+	toolResultJSON(t, c.callTool("powermove_lists", map[string]any{"action": "list", "q": t.Name(), "per_page": 1}), &page)
 	require.Len(t, page.Items, 1)
 	assert.Equal(t, first.ID, page.Items[0].ID)
 	require.Contains(t, page.Next, "powermove_offset")
