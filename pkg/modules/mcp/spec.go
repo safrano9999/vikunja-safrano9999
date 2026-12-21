@@ -56,7 +56,7 @@ const formatParamDescription = "Rich-text format for description fields: html (d
 const formatArgHint = "Pass format=markdown to exchange rich-text fields as Markdown."
 
 const serverInstructions = `Rich-text fields (task and project descriptions, comments) are HTML by default. Pass format: "markdown" on read, list and update tools to exchange them as GFM Markdown.
-Read and list tools return every field by default; pass fields to get only the ones you need.
+Task lists use slim default fields through powermove_budget. Pass fields or expand to request more detail. Paginated results include next_arguments; pass those arguments unchanged to continue, including powermove_offset when a response ends partway through an API page. Single reads return full detail by default.
 Filter queries combine conditions with && and ||, not "and"/"or". Call ` + toolFilterSyntax + ` for the full filter syntax.
 More actions exist than the tools listed: ` + toolFindAction + ` (when listed) returns their names and input schemas, and ` + toolDoAction + ` runs one as {"action": "<name>", "arguments": {...}}, with the action's own arguments under "arguments".
 Many tasks in one call: tasks_bulk_create, tasks_bulk_update (when listed).
@@ -141,6 +141,7 @@ func buildToolSpec(oapi *huma.OpenAPI, op *huma.Operation) (*toolSpec, error) {
 		props[webUIBasesParam] = webUIBasesSchema()
 	}
 	proj := projectionFor(oapi, op)
+	powermoveBudgetSchema(props, proj)
 	if proj != noProjection {
 		if _, clash := props[fieldsParam]; clash {
 			return nil, fmt.Errorf("mcp: %s: %q collides with the response projection argument", op.OperationID, fieldsParam)

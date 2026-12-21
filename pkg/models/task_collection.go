@@ -61,6 +61,11 @@ type TaskCollection struct {
 	Expand []TaskCollectionExpandable `query:"expand" json:"-"`
 
 	isSavedFilter bool
+	// Internal consumers can opt into archived projects without changing the public task API.
+	includeArchived   bool
+	excludeArchived   bool
+	readOnlyPositions bool
+	referenceOnly     bool
 	// Request filter on a saved filter which includes nulls. Kept apart so
 	// include-nulls doesn't leak into the saved filter's own conditions.
 	nullableFilter string
@@ -233,8 +238,8 @@ func ensureDefaultPositionSort(opts *taskSearchOptions, view *ProjectView) {
 	})
 }
 
-func getTaskOrTasksInBuckets(s *xorm.Session, a web.Auth, projects []*Project, view *ProjectView, opts *taskSearchOptions, filteringForBucket, forceFlatTasks bool) (tasks interface{}, resultCount int, totalItems int64, err error) {
-	if view != nil {
+func getTaskOrTasksInBuckets(s *xorm.Session, a web.Auth, projects []*Project, view *ProjectView, opts *taskSearchOptions, filteringForBucket, forceFlatTasks, readOnlyPositions bool) (tasks interface{}, resultCount int, totalItems int64, err error) {
+	if view != nil && !readOnlyPositions {
 		err = ensureTaskPositionsForView(s, a, projectsToHealInView(projects, view), view, opts)
 		if err != nil {
 			return nil, 0, 0, err
@@ -270,8 +275,9 @@ func getRelevantProjectsFromCollection(s *xorm.Session, a web.Auth, tf *TaskColl
 		projects, _, _, err = getRawProjectsForUser(
 			s,
 			&projectOptions{
-				user: &user.User{ID: a.GetID()},
-				page: -1,
+				user:        &user.User{ID: a.GetID()},
+				page:        -1,
+				getArchived: tf.includeArchived,
 			},
 		)
 		return projects, err
@@ -495,6 +501,10 @@ func (tf *TaskCollection) ReadAll(s *xorm.Session, a web.Auth, search string, pa
 		tc.forceFlatTasks = tf.forceFlatTasks
 		tc.uids = tf.uids
 		tc.lastUpdated = tf.lastUpdated
+		tc.includeArchived = tf.includeArchived
+		tc.excludeArchived = tf.excludeArchived
+		tc.readOnlyPositions = tf.readOnlyPositions
+		tc.referenceOnly = tf.referenceOnly
 
 		tc.mergeRequestFilter(tf)
 
@@ -568,6 +578,8 @@ func (tf *TaskCollection) ReadAll(s *xorm.Session, a web.Auth, search string, pa
 	}
 
 	opts.search = search
+	opts.excludeArchived = tf.excludeArchived
+	opts.referenceOnly = tf.referenceOnly
 	opts.page = page
 	opts.perPage = perPage
 	opts.expand = tf.Expand
@@ -585,7 +597,7 @@ func (tf *TaskCollection) ReadAll(s *xorm.Session, a web.Auth, search string, pa
 		if err != nil {
 			return nil, 0, 0, err
 		}
-		return getTaskOrTasksInBuckets(s, a, []*Project{project}, view, opts, filteringForBucket, tf.forceFlatTasks)
+		return getTaskOrTasksInBuckets(s, a, []*Project{project}, view, opts, filteringForBucket, tf.forceFlatTasks, tf.readOnlyPositions)
 	}
 
 	projects, err := getRelevantProjectsFromCollection(s, a, tf)
@@ -593,7 +605,7 @@ func (tf *TaskCollection) ReadAll(s *xorm.Session, a web.Auth, search string, pa
 		return nil, 0, 0, err
 	}
 
-	return getTaskOrTasksInBuckets(s, a, projects, view, opts, filteringForBucket, tf.forceFlatTasks)
+	return getTaskOrTasksInBuckets(s, a, projects, view, opts, filteringForBucket, tf.forceFlatTasks, tf.readOnlyPositions)
 }
 
 // TasksByUIDs returns the tasks with one of uids that ReadAll lists.

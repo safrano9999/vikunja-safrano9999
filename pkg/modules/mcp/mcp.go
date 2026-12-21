@@ -57,9 +57,10 @@ type toolset struct {
 }
 
 type Module struct {
-	api       huma.API
-	tools     func() *toolset
-	authorize func(token *models.APIToken, path, method string) bool
+	powermoveBudgetBytes int
+	api                  huma.API
+	tools                func() *toolset
+	authorize            func(token *models.APIToken, path, method string) bool
 
 	streamable  http.Handler
 	origin      *http.CrossOriginProtection
@@ -70,10 +71,11 @@ type Module struct {
 // allowOrigin (nil trusts none) admits the wildcard-port origins Vikunja's CORS config allows and the stdlib check does not.
 func New(api huma.API, allowOrigin func(origin string) bool) *Module {
 	m := &Module{
-		api:         api,
-		authorize:   (*models.APIToken).CanUseRoute,
-		origin:      http.NewCrossOriginProtection(),
-		allowOrigin: allowOrigin,
+		powermoveBudgetBytes: powermoveBudgetLimit(),
+		api:                  api,
+		authorize:            (*models.APIToken).CanUseRoute,
+		origin:               http.NewCrossOriginProtection(),
+		allowOrigin:          allowOrigin,
 	}
 	m.tools = sync.OnceValue(func() *toolset {
 		index, order, err := buildTools(api.OpenAPI(), apiv2.GroupPrefix)
@@ -161,6 +163,9 @@ func (m *Module) addToolsAuthorizedBy(srv *mcp.Server, token *models.APIToken) (
 func (m *Module) rawToolHandler(name string) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		result, err := m.callTool(ctx, name, req.Params.Arguments)
+		if err == nil {
+			result, err = m.powermoveBudgetResponse(req.Params.Arguments, result)
+		}
 		if err != nil {
 			//nolint:nilerr // Domain errors use MCP tool results.
 			return &mcp.CallToolResult{
@@ -168,15 +173,7 @@ func (m *Module) rawToolHandler(name string) mcp.ToolHandler {
 				Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}},
 			}, nil
 		}
-		body, err := json.Marshal(result)
-		if err != nil {
-			return nil, fmt.Errorf("mcp: marshal %s result: %w", name, err)
-		}
-		res := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
-		if _, isObject := result.(map[string]any); isObject {
-			res.StructuredContent = result
-		}
-		return res, nil
+		return powermoveResult(result)
 	}
 }
 

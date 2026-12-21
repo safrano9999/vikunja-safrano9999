@@ -192,6 +192,7 @@ func isStandardCRUDRoute(routeGroupName string, routeParts []string, _ string) b
 		"teams":                true,
 		"labels":               true,
 		"filters":              true,
+		"powermoves":           true,
 		"notifications":        true,
 		"webhooks":             true,
 		"reactions":            true,

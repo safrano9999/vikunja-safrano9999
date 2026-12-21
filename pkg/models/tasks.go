@@ -250,6 +250,8 @@ const (
 )
 
 type taskSearchOptions struct {
+	excludeArchived    bool
+	referenceOnly      bool
 	search             string
 	page               int
 	perPage            int
@@ -414,6 +416,9 @@ func getTasksForProjects(s *xorm.Session, projects []*Project, a web.Auth, opts 
 	tasks, resultCount, totalItems, err = getRawTasksForProjects(s, projects, a, opts)
 	if err != nil {
 		return nil, 0, 0, err
+	}
+	if opts.referenceOnly {
+		return tasks, resultCount, totalItems, nil
 	}
 
 	taskMap := make(map[int64]*Task, len(tasks))

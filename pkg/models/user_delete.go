@@ -194,6 +194,10 @@ func deleteUserInViews(s *xorm.Session, u *user.User, views []*ProjectView) (err
 	}
 
 	// Delete all related entities
+	_, err = s.Where(builder.In("powermove_id", builder.Select("id").From("powermoves").Where(builder.Eq{"owner_id": u.ID}))).Delete(&PowermoveTask{})
+	if err != nil {
+		return err
+	}
 	relatedEntities := []struct {
 		column string
 		model  any
@@ -203,6 +207,7 @@ func deleteUserInViews(s *xorm.Session, u *user.User, views []*ProjectView) (err
 		{"user_id", &TeamMember{}},
 		{"user_id", &ProjectUser{}},
 		{"owner_id", &SavedFilter{}},
+		{"owner_id", &Powermove{}},
 		{"user_id", &Reaction{}},
 		{"user_id", &Favorite{}},
 		{"owner_id", &APIToken{}},
